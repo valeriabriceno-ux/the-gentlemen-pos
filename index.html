@@ -55,6 +55,7 @@
       <nav class="main-nav">
         <button class="nav-btn active" type="button" data-vista="pos">Caja / Facturar</button>
         <button class="nav-btn" type="button" data-vista="inventario">Inventario</button>
+        <button class="nav-btn" type="button" data-vista="cierre">Cierre / Recibos</button>
         <button class="nav-btn" type="button" data-vista="configuracion">Configuración</button>
         <button id="btnVolverInicio" type="button" class="nav-btn salir-btn">Inicio</button>
       </nav>
@@ -259,6 +260,70 @@
       </div>
     </section>
 
+    <!-- VISTA 3: CIERRE DE CAJA Y RECIBOS POR RANGO DE FECHAS -->
+    <section id="vista-cierre" class="vista contenedor-seccion no-print">
+      <div class="panel">
+        <div class="panel-header-flex">
+          <div>
+            <h2>Cierre de Efectivo y Tarjeta</h2>
+            <small class="texto-tenue">Elige un día o un rango de fechas para consultar tus recibos guardados</small>
+          </div>
+          <div class="cierre-filtros">
+            <label class="cierre-campo-fecha">
+              <span>Desde</span>
+              <input type="date" id="cierreFechaDesde" />
+            </label>
+            <label class="cierre-campo-fecha">
+              <span>Hasta</span>
+              <input type="date" id="cierreFechaHasta" />
+            </label>
+            <button id="btnCierreHoy" type="button" class="btn secundario btn-sm">Hoy</button>
+            <button id="btnGenerarCierre" type="button" class="btn primario btn-sm">Generar Cierre</button>
+          </div>
+        </div>
+
+        <div class="cierre-resumen-grid">
+          <div class="cierre-tarjeta-resumen cierre-efectivo">
+            <span class="badge-pago badge-efectivo">Efectivo</span>
+            <strong id="cierreEfectivoTotal" class="cierre-monto">$0.00</strong>
+            <span id="cierreEfectivoCount" class="cierre-meta">0 recibos</span>
+            <small id="cierreEfectivoDetalle" class="texto-tenue">Sub: $0.00 · Imp: $0.00</small>
+          </div>
+
+          <div class="cierre-tarjeta-resumen cierre-tarjeta">
+            <span class="badge-pago badge-tarjeta">Tarjeta</span>
+            <strong id="cierreTarjetaTotal" class="cierre-monto">$0.00</strong>
+            <span id="cierreTarjetaCount" class="cierre-meta">0 recibos</span>
+            <small id="cierreTarjetaDetalle" class="texto-tenue">Sub: $0.00 · Imp: $0.00</small>
+          </div>
+
+          <div class="cierre-tarjeta-resumen cierre-general">
+            <span class="badge-pago badge-general">Total General</span>
+            <strong id="cierreGeneralTotal" class="cierre-monto">$0.00</strong>
+            <span id="cierreGeneralCount" class="cierre-meta">0 recibos en total</span>
+            <small id="cierreGeneralDetalle" class="texto-tenue">Sub: $0.00 · Imp: $0.00</small>
+          </div>
+        </div>
+
+        <div class="tabla-wrap">
+          <table class="tabla-datos">
+            <thead>
+              <tr>
+                <th>Recibo / Fecha</th>
+                <th>Mesa / Mesero</th>
+                <th>Detalle</th>
+                <th>Método</th>
+                <th>Subtotal</th>
+                <th>Impuesto</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCierreBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- MODAL PARA EDITAR PRODUCTO -->
     <div id="modalEditarProducto" class="modal-backdrop oculto no-print" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditar">
       <div class="modal-card">
@@ -299,7 +364,7 @@
       </div>
     </div>
 
-    <!-- VISTA 3: CONFIGURACIÓN -->
+    <!-- VISTA 4: CONFIGURACIÓN -->
     <section id="vista-configuracion" class="vista contenedor-seccion no-print">
       <div class="panel panel-estrecho">
         <h2>Configuración del Negocio e Impresora</h2>

@@ -16,6 +16,15 @@ let comandaActivaId = null;
 let categoriaActiva = "todos";
 let seleccionadosInventario = new Set();
 
+function obtenerClaveFechaLocal(fechaInput = new Date()) {
+  const d = fechaInput instanceof Date ? fechaInput : new Date(fechaInput);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function normalizarComanda(cmd) {
   return {
     ...cmd,
@@ -212,7 +221,7 @@ document.getElementById("btnVolverInicio").addEventListener("click", () => {
 });
 
 document.querySelectorAll(".nav-btn[data-vista]").forEach((btn) => {
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", async () => {
     const vistaDestino = btn.dataset.vista;
     document.querySelectorAll(".nav-btn[data-vista]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
@@ -227,6 +236,8 @@ document.querySelectorAll(".nav-btn[data-vista]").forEach((btn) => {
       renderCategoriasUI();
       renderMenu();
       renderOrden();
+    } else if (vistaDestino === "cierre") {
+      await inicializarYRenderizarCierre();
     }
   });
 });
@@ -845,6 +856,146 @@ document.getElementById("formConfig").addEventListener("submit", async (e) => {
   }, 1500);
 });
 
+// Cierre de efectivo y tarjeta por rango de fechas
+async function inicializarYRenderizarCierre() {
+  const inputDesde = document.getElementById("cierreFechaDesde");
+  const inputHasta = document.getElementById("cierreFechaHasta");
+  const hoy = obtenerClaveFechaLocal(new Date());
+
+  if (!inputDesde.value) inputDesde.value = hoy;
+  if (!inputHasta.value) inputHasta.value = inputDesde.value;
+
+  await renderizarCierre();
+}
+
+async function renderizarCierre() {
+  const inputDesde = document.getElementById("cierreFechaDesde");
+  const inputHasta = document.getElementById("cierreFechaHasta");
+  const hoy = obtenerClaveFechaLocal(new Date());
+
+  let desde = inputDesde.value || hoy;
+  let hasta = inputHasta.value || desde;
+
+  if (desde > hasta) {
+    const temp = desde;
+    desde = hasta;
+    hasta = temp;
+    inputDesde.value = desde;
+    inputHasta.value = hasta;
+  }
+
+  const todasFacturas = await dbObtenerFacturas();
+
+  const facturasFiltradas = todasFacturas
+    .filter((f) => {
+      const clave = f.fechaClave || obtenerClaveFechaLocal(f.fecha);
+      return clave && clave >= desde && clave <= hasta;
+    })
+    .sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+
+  const resumen = {
+    efectivo: { count: 0, subtotal: 0, impuesto: 0, total: 0 },
+    tarjeta: { count: 0, subtotal: 0, impuesto: 0, total: 0 },
+    general: { count: 0, subtotal: 0, impuesto: 0, total: 0 }
+  };
+
+  for (const f of facturasFiltradas) {
+    const esTarjeta = f.metodoPago === "tarjeta";
+    const bucket = esTarjeta ? resumen.tarjeta : resumen.efectivo;
+    const sub = Number(f.subtotal || 0);
+    const imp = Number(f.impuesto || 0);
+    const tot = Number(f.total || 0);
+
+    bucket.count += 1;
+    bucket.subtotal += sub;
+    bucket.impuesto += imp;
+    bucket.total += tot;
+
+    resumen.general.count += 1;
+    resumen.general.subtotal += sub;
+    resumen.general.impuesto += imp;
+    resumen.general.total += tot;
+  }
+
+  document.getElementById("cierreEfectivoTotal").textContent = formatoMoneda(resumen.efectivo.total);
+  document.getElementById("cierreEfectivoCount").textContent = `${resumen.efectivo.count} ${
+    resumen.efectivo.count === 1 ? "recibo" : "recibos"
+  }`;
+  document.getElementById("cierreEfectivoDetalle").textContent = `Sub: ${formatoMoneda(
+    resumen.efectivo.subtotal
+  )} · Imp: ${formatoMoneda(resumen.efectivo.impuesto)}`;
+
+  document.getElementById("cierreTarjetaTotal").textContent = formatoMoneda(resumen.tarjeta.total);
+  document.getElementById("cierreTarjetaCount").textContent = `${resumen.tarjeta.count} ${
+    resumen.tarjeta.count === 1 ? "recibo" : "recibos"
+  }`;
+  document.getElementById("cierreTarjetaDetalle").textContent = `Sub: ${formatoMoneda(
+    resumen.tarjeta.subtotal
+  )} · Imp: ${formatoMoneda(resumen.tarjeta.impuesto)}`;
+
+  document.getElementById("cierreGeneralTotal").textContent = formatoMoneda(resumen.general.total);
+  document.getElementById("cierreGeneralCount").textContent = `${resumen.general.count} ${
+    resumen.general.count === 1 ? "recibo en total" : "recibos en total"
+  }`;
+  document.getElementById("cierreGeneralDetalle").textContent = `Sub: ${formatoMoneda(
+    resumen.general.subtotal
+  )} · Imp: ${formatoMoneda(resumen.general.impuesto)}`;
+
+  const tbody = document.getElementById("tablaCierreBody");
+  tbody.innerHTML = "";
+
+  if (facturasFiltradas.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="texto-tenue">No hay recibos guardados entre ${desde} y ${hasta}.</td>
+      </tr>
+    `;
+    return;
+  }
+
+  for (const f of facturasFiltradas) {
+    const esTarjeta = f.metodoPago === "tarjeta";
+    const clave = f.fechaClave || obtenerClaveFechaLocal(f.fecha);
+    const detalleItems = Array.isArray(f.items)
+      ? f.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(", ")
+      : "";
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><strong>#${f.id}</strong><br><small class="texto-tenue">${clave} · ${f.fechaTexto || ""}</small></td>
+      <td>${f.mesa || "Sin mesa"}<br><small class="texto-tenue">Atiende: ${f.mesero || "Caja"}</small></td>
+      <td><small>${detalleItems}</small></td>
+      <td><span class="badge-pago ${esTarjeta ? "badge-tarjeta" : "badge-efectivo"}">${
+      esTarjeta ? "Tarjeta" : "Efectivo"
+    }</span></td>
+      <td>${formatoMoneda(f.subtotal)}</td>
+      <td>${formatoMoneda(f.impuesto)}</td>
+      <td><strong>${formatoMoneda(f.total)}</strong></td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+document.getElementById("btnGenerarCierre").addEventListener("click", renderizarCierre);
+
+document.getElementById("btnCierreHoy").addEventListener("click", async () => {
+  const hoy = obtenerClaveFechaLocal(new Date());
+  document.getElementById("cierreFechaDesde").value = hoy;
+  document.getElementById("cierreFechaHasta").value = hoy;
+  await renderizarCierre();
+});
+
+document.getElementById("cierreFechaDesde").addEventListener("change", () => {
+  const inputDesde = document.getElementById("cierreFechaDesde");
+  const inputHasta = document.getElementById("cierreFechaHasta");
+  if (inputDesde.value && (!inputHasta.value || inputHasta.value < inputDesde.value)) {
+    inputHasta.value = inputDesde.value;
+  }
+  renderizarCierre();
+});
+
+document.getElementById("cierreFechaHasta").addEventListener("change", renderizarCierre);
+
 // Facturación, descuento de stock en BD, registro de factura e impresión
 async function descontarStockComandaEnBD(comanda) {
   for (const itemOrden of comanda.items) {
@@ -865,7 +1016,9 @@ async function prepararEImprimirFactura() {
 
   const mesa = activa.mesa.trim() || "Sin mesa";
   const mesero = activa.mesero.trim() || "Caja";
-  const fechaTexto = new Date().toLocaleString();
+  const ahora = new Date();
+  const fechaTexto = ahora.toLocaleString();
+  const fechaClave = obtenerClaveFechaLocal(ahora);
   const { subtotal, impuesto, total } = calcularTotalesComanda(activa);
   const esEfectivo = activa.metodoPago !== "tarjeta";
   const recibido = esEfectivo ? Number(activa.montoRecibido || 0) : total;
@@ -923,7 +1076,8 @@ async function prepararEImprimirFactura() {
   window.print();
 
   await dbRegistrarFactura({
-    fecha: new Date().toISOString(),
+    fecha: ahora.toISOString(),
+    fechaClave,
     fechaTexto,
     mesa,
     mesero,
@@ -947,6 +1101,10 @@ async function prepararEImprimirFactura() {
   renderOrden();
   renderMesas();
   renderTablaInventario();
+
+  if (document.getElementById("vista-cierre").classList.contains("activa")) {
+    await renderizarCierre();
+  }
 }
 
 document.getElementById("btnLimpiar").addEventListener("click", async () => {

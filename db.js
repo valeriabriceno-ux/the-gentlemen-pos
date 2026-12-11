@@ -232,3 +232,11 @@ async function dbRegistrarFactura(factura) {
     req.onerror = () => reject(req.error);
   });
 }
+
+async function dbObtenerFacturas() {
+  return ejecutarTransaccion(STORES.FACTURAS, "readonly", (store, resolve, reject) => {
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
