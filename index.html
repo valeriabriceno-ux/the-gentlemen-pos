@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE GENTLEMEN — Sistema de Comandas, Inventario y Facturación</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- PANTALLA DE INICIO CON LOGO DE LA BARBERÍA -->
+  <section id="pantallaInicio" class="splash-screen">
+    <div class="splash-card">
+      <button
+        id="btnEntrarLogo"
+        type="button"
+        class="logo-entrada-btn"
+        title="Haz clic en el logo para entrar al sistema"
+        aria-label="Entrar al sistema desde el logo de la barbería"
+      >
+        <img
+          src="logo.png"
+          alt="Logo THE GENTLEMEN"
+          class="splash-logo"
+          onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='flex';"
+        />
+        <span id="logoFallback" class="logo-fallback" style="display: none;">
+          <strong>TG</strong>
+          <small>THE GENTLEMEN</small>
+        </span>
+      </button>
+
+      <h1 id="inicioTitulo">THE GENTLEMEN</h1>
+      <p id="inicioSubtitulo" class="splash-sub">BARBERSHOP & LOUNGE — COMIDAS, BEBIDAS Y FACTURACIÓN</p>
+      <p class="splash-hint">Toca el logo para entrar al sistema</p>
+      <button id="btnEntrarSistema" type="button" class="btn primario splash-btn">Entrar al Sistema</button>
+    </div>
+  </section>
+
+  <!-- SISTEMA PRINCIPAL -->
+  <div id="appPrincipal" class="app-oculto">
+    <header class="topbar no-print">
+      <div class="brand-container">
+        <img
+          src="logo.png"
+          alt="Logo THE GENTLEMEN"
+          class="brand-logo"
+          onerror="this.style.display='none';"
+        />
+        <div>
+          <h1 id="headerNombre">THE GENTLEMEN</h1>
+          <p id="headerSubtitulo" class="brand-tagline">Café, Bebidas, Comida y Facturación</p>
+        </div>
+      </div>
+
+      <nav class="main-nav">
+        <button class="nav-btn active" type="button" data-vista="pos">Caja / Facturar</button>
+        <button class="nav-btn" type="button" data-vista="inventario">Inventario</button>
+        <button class="nav-btn" type="button" data-vista="configuracion">Configuración</button>
+        <button id="btnVolverInicio" type="button" class="nav-btn salir-btn">Inicio</button>
+      </nav>
+    </header>
+
+    <!-- VISTA 1: CAJA Y FACTURACIÓN (MÚLTIPLES MESAS / COMANDAS) -->
+    <main id="vista-pos" class="vista activa layout no-print">
+      <!-- Barra superior de comandas abiertas -->
+      <section class="panel mesas-bar">
+        <div class="mesas-header">
+          <div>
+            <h2>Mesas / Comandas Abiertas</h2>
+            <small id="resumenMesas" class="texto-tenue">1 comanda abierta</small>
+          </div>
+          <div class="nueva-mesa-form">
+            <input
+              type="text"
+              id="nuevaMesaNombre"
+              placeholder="Ej. Mesa 4 o Barra 2"
+              aria-label="Nombre de nueva mesa o comanda"
+            />
+            <button id="btnAbrirMesa" type="button" class="btn primario btn-sm">+ Abrir Comanda</button>
+          </div>
+        </div>
+        <div id="listaMesasTabs" class="mesas-tabs"></div>
+      </section>
+
+      <!-- Catálogo dinámico por categorías -->
+      <section class="panel">
+        <div id="tabsCategorias" class="tabs"></div>
+        <div id="menuGrid" class="menu-grid"></div>
+      </section>
+
+      <!-- Comanda de la mesa seleccionada -->
+      <aside class="panel orden-panel">
+        <div class="orden-encabezado">
+          <div>
+            <h2 id="tituloComandaActiva">Comanda: Mesa 1</h2>
+            <small class="texto-tenue">Editando comanda activa</small>
+          </div>
+          <button id="btnCerrarMesa" type="button" class="btn peligro btn-sm">Cerrar Mesa</button>
+        </div>
+
+        <div class="comanda-meta">
+          <label>
+            Nombre Mesa / Comanda:
+            <input type="text" id="mesaInput" value="Mesa 1" />
+          </label>
+          <label>
+            Mesero / Cajero:
+            <input type="text" id="meseroInput" value="Carlos" />
+          </label>
+        </div>
+
+        <ul id="listaOrden" class="lista-orden"></ul>
+
+        <!-- Método de pago y efectivo -->
+        <div class="pago-box">
+          <div class="pago-header">
+            <span>Método de pago:</span>
+            <div class="pago-opciones">
+              <button type="button" id="btnPagoEfectivo" class="pago-btn activo">Efectivo</button>
+              <button type="button" id="btnPagoTarjeta" class="pago-btn">Tarjeta</button>
+            </div>
+          </div>
+
+          <div id="panelEfectivo" class="efectivo-panel">
+            <label class="campo-efectivo">
+              <span>Monto recibido del cliente:</span>
+              <input
+                type="number"
+                id="montoRecibidoInput"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+              />
+            </label>
+            <div class="fila cambio-fila">
+              <span>Cambio a devolver:</span>
+              <strong id="cambioTexto" class="cambio-ok">$0.00</strong>
+            </div>
+          </div>
+
+          <div id="panelTarjeta" class="tarjeta-panel oculto">
+            <small class="texto-tenue">Pago con tarjeta — no requiere cálculo de cambio.</small>
+          </div>
+        </div>
+
+        <!-- Totales con Check / Equis para impuesto -->
+        <div class="totales">
+          <div class="fila">
+            <span>Subtotal:</span>
+            <strong id="subtotalTexto">$0.00</strong>
+          </div>
+          <div class="fila impuesto-control-fila">
+            <button
+              type="button"
+              id="btnToggleImpuestoComanda"
+              class="impuesto-toggle-btn off"
+              title="Activar o quitar impuesto"
+              aria-pressed="false"
+            >
+              <span class="icono-estado">✕</span>
+              <span id="labelImpuesto">Impuesto (0%)</span>
+            </button>
+            <strong id="impuestoTexto">$0.00</strong>
+          </div>
+          <div class="fila total-final">
+            <span>Total a pagar:</span>
+            <strong id="totalTexto">$0.00</strong>
+          </div>
+        </div>
+
+        <div class="acciones">
+          <button id="btnLimpiar" type="button" class="btn secundario">Vaciar Comanda</button>
+          <button id="btnFacturar" type="button" class="btn primario">Facturar e Imprimir</button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- VISTA 2: INVENTARIO Y CATEGORÍAS -->
+    <section id="vista-inventario" class="vista contenedor-seccion no-print">
+      <div class="grid-dos-columnas">
+        <div class="columna-formularios">
+          <div class="panel">
+            <h2>Agregar Categoría</h2>
+            <form id="formCategoria" class="form-stack">
+              <label>
+                Nombre de la categoría
+                <input
+                  type="text"
+                  id="catNombre"
+                  placeholder="Ej. Comidas, Bebidas, Cócteles, Postres"
+                  required
+                />
+              </label>
+              <button type="submit" class="btn primario">Guardar Categoría</button>
+            </form>
+            <div id="listaCategoriasChips" class="categorias-chips"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Agregar Producto al Inventario</h2>
+            <form id="formInventario" class="form-stack">
+              <label>
+                Nombre del producto (comida o bebida)
+                <input type="text" id="invNombre" placeholder="Ej. Mojito Clásico o Club House" required />
+              </label>
+
+              <label>
+                Categoría
+                <select id="invCategoria" required></select>
+              </label>
+
+              <div class="fila-inputs">
+                <label>
+                  Precio
+                  <input type="number" id="invPrecio" step="0.01" min="0" placeholder="150.00" required />
+                </label>
+
+                <label>
+                  Cantidad en stock
+                  <input type="number" id="invStock" step="1" min="0" placeholder="20" required />
+                </label>
+              </div>
+
+              <button type="submit" class="btn primario">Guardar en Base de Datos</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header-flex">
+            <h2>Inventario Guardado en BD</h2>
+            <div class="acciones-inventario">
+              <button id="btnBorrarSeleccionados" type="button" class="btn peligro btn-sm" disabled>
+                Borrar seleccionadas (0)
+              </button>
+              <button id="btnBorrarTodo" type="button" class="btn peligro btn-sm">
+                Borrar todo
+              </button>
+            </div>
+          </div>
+          <div class="tabla-wrap">
+            <table class="tabla-datos">
+              <thead>
+                <tr>
+                  <th class="col-check">
+                    <input type="checkbox" id="checkTodosInventario" title="Seleccionar todos" />
+                  </th>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th>Precio</th>
+                  <th>Stock</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tablaInventarioBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL PARA EDITAR PRODUCTO -->
+    <div id="modalEditarProducto" class="modal-backdrop oculto no-print" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditar">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="tituloModalEditar">Editar Producto</h3>
+          <button id="btnCerrarModalEditar" type="button" class="btn-icono" aria-label="Cerrar">&times;</button>
+        </div>
+        <form id="formEditarProducto" class="form-stack">
+          <input type="hidden" id="editProdId" />
+
+          <label>
+            Nombre del producto
+            <input type="text" id="editProdNombre" required />
+          </label>
+
+          <label>
+            Categoría
+            <select id="editProdCategoria" required></select>
+          </label>
+
+          <div class="fila-inputs">
+            <label>
+              Precio
+              <input type="number" id="editProdPrecio" step="0.01" min="0" required />
+            </label>
+
+            <label>
+              Cantidad en stock
+              <input type="number" id="editProdStock" step="1" min="0" required />
+            </label>
+          </div>
+
+          <div class="acciones">
+            <button id="btnCancelarEdicion" type="button" class="btn secundario">Cancelar</button>
+            <button type="submit" class="btn primario">Guardar Cambios</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- VISTA 3: CONFIGURACIÓN -->
+    <section id="vista-configuracion" class="vista contenedor-seccion no-print">
+      <div class="panel panel-estrecho">
+        <h2>Configuración del Negocio e Impresora</h2>
+        <form id="formConfig" class="form-stack">
+          <label>
+            Nombre del negocio
+            <input type="text" id="cfgNombre" required />
+          </label>
+
+          <label>
+            Subtítulo / Eslogan
+            <input type="text" id="cfgSubtitulo" required />
+          </label>
+
+          <label>
+            RNC / Identificación Fiscal en factura
+            <input type="text" id="cfgRnc" placeholder="Ej. RNC: 131-45678-9" />
+          </label>
+
+          <div class="fila-inputs">
+            <label>
+              Símbolo de moneda
+              <input type="text" id="cfgMoneda" maxlength="10" required />
+            </label>
+
+            <label>
+              Impuesto (%)
+              <input type="number" id="cfgImpuesto" step="0.1" min="0" max="100" required />
+            </label>
+          </div>
+
+          <label class="checkbox-inline">
+            <input type="checkbox" id="cfgAplicarImpuesto" />
+            <span>Aplicar impuesto por defecto a las comandas (se suma al subtotal)</span>
+          </label>
+
+          <label>
+            Ancho de ticket para impresora térmica
+            <select id="cfgAnchoTicket">
+              <option value="72mm">80 mm (área imprimible ~72 mm)</option>
+              <option value="48mm">58 mm (área imprimible ~48 mm)</option>
+            </select>
+          </label>
+
+          <div class="acciones">
+            <button type="submit" class="btn primario">Guardar Configuración</button>
+          </div>
+        </form>
+        <p id="mensajeConfigGuardada" class="mensaje-exito"></p>
+      </div>
+    </section>
+  </div>
+
+  <!-- TICKET / FACTURA PARA IMPRESORA -->
+  <section id="facturaTicket" class="ticket" aria-live="polite">
+    <div class="ticket-centro">
+      <img
+        src="logo.png"
+        alt="Logo"
+        class="ticket-logo"
+        onerror="this.style.display='none';"
+      />
+      <h3 id="ticketTitulo">THE GENTLEMEN</h3>
+      <p id="ticketSubtitulo" class="ticket-sub">BARBERSHOP & LOUNGE</p>
+      <p id="ticketRnc">RNC: 131-45678-9</p>
+      <p id="ticketFecha"></p>
+      <p id="ticketMesa"></p>
+    </div>
+    <hr />
+    <div id="ticketItems"></div>
+    <hr />
+    <div class="ticket-totales">
+      <p>Subtotal: <span id="tSubtotal">$0.00</span></p>
+      <p id="tFilaImpuesto">Impuesto: <span id="tImpuesto">$0.00</span></p>
+      <p class="t-bold">TOTAL: <span id="tTotal">$0.00</span></p>
+      <p>Pago: <span id="tMetodoPago">Efectivo</span></p>
+      <p id="tFilaEfectivo">Recibido: <span id="tRecibido">$0.00</span></p>
+      <p id="tFilaCambio">Cambio: <span id="tCambio">$0.00</span></p>
+    </div>
+    <p id="ticketPie" class="ticket-centro gracias">¡Gracias por su preferencia!<br />THE GENTLEMEN</p>
+  </section>
+
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
