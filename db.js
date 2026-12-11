@@ -150,7 +150,7 @@ async function dbActualizarProducto(producto) {
 
 async function dbEliminarProductos(ids) {
   const listaIds = Array.from(ids);
-  if (listaIds.length === 0) return;
+  if (listaIds.length === 0) return true;
 
   return ejecutarTransaccion(STORES.PRODUCTOS, "readwrite", (store, resolve, reject) => {
     let completados = 0;
@@ -224,7 +224,7 @@ async function dbGuardarConfig(datosConfig) {
   });
 }
 
-// --- FACTURAS ---
+// --- FACTURAS / RECIBOS ---
 async function dbRegistrarFactura(factura) {
   return ejecutarTransaccion(STORES.FACTURAS, "readwrite", (store, resolve, reject) => {
     const req = store.add(factura);
@@ -237,6 +237,22 @@ async function dbObtenerFacturas() {
   return ejecutarTransaccion(STORES.FACTURAS, "readonly", (store, resolve, reject) => {
     const req = store.getAll();
     req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbActualizarFactura(factura) {
+  return ejecutarTransaccion(STORES.FACTURAS, "readwrite", (store, resolve, reject) => {
+    const req = store.put(factura);
+    req.onsuccess = () => resolve(factura);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbEliminarFactura(id) {
+  return ejecutarTransaccion(STORES.FACTURAS, "readwrite", (store, resolve, reject) => {
+    const req = store.delete(Number(id));
+    req.onsuccess = () => resolve(true);
     req.onerror = () => reject(req.error);
   });
 }

@@ -706,6 +706,13 @@ body {
   font-size: 0.8rem;
 }
 
+.btn.cancelar-btn {
+  background: #d97706;
+  color: #fff;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.8rem;
+}
+
 .btn.peligro {
   background: #dc2626;
   color: #fff;
@@ -797,6 +804,16 @@ body {
   color: #9ca3af;
   font-size: 0.8rem;
   text-transform: uppercase;
+}
+
+.fila-anulada td {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.fila-anulada td.celda-acciones {
+  text-decoration: none;
+  opacity: 1;
 }
 
 .col-check {
@@ -900,7 +917,12 @@ body {
   color: #f3f4f6;
 }
 
-/* Modal editar producto */
+.badge-anulada {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+/* Modal editar producto / recibo */
 .modal-backdrop {
   position: fixed;
   inset: 0;

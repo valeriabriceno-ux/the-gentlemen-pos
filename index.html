@@ -96,7 +96,7 @@
             <h2 id="tituloComandaActiva">Comanda: Mesa 1</h2>
             <small class="texto-tenue">Editando comanda activa</small>
           </div>
-          <button id="btnCerrarMesa" type="button" class="btn peligro btn-sm">Cerrar Mesa</button>
+          <button id="btnCerrarMesa" type="button" class="btn peligro btn-sm">Cancelar / Cerrar</button>
         </div>
 
         <div class="comanda-meta">
@@ -266,7 +266,7 @@
         <div class="panel-header-flex">
           <div>
             <h2>Cierre de Efectivo y Tarjeta</h2>
-            <small class="texto-tenue">Elige un día o un rango de fechas para consultar tus recibos guardados</small>
+            <small class="texto-tenue">Elige un día o un rango de fechas, edita, cancela o borra recibos</small>
           </div>
           <div class="cierre-filtros">
             <label class="cierre-campo-fecha">
@@ -300,7 +300,7 @@
           <div class="cierre-tarjeta-resumen cierre-general">
             <span class="badge-pago badge-general">Total General</span>
             <strong id="cierreGeneralTotal" class="cierre-monto">$0.00</strong>
-            <span id="cierreGeneralCount" class="cierre-meta">0 recibos en total</span>
+            <span id="cierreGeneralCount" class="cierre-meta">0 recibos válidos</span>
             <small id="cierreGeneralDetalle" class="texto-tenue">Sub: $0.00 · Imp: $0.00</small>
           </div>
         </div>
@@ -312,10 +312,11 @@
                 <th>Recibo / Fecha</th>
                 <th>Mesa / Mesero</th>
                 <th>Detalle</th>
-                <th>Método</th>
+                <th>Estado / Método</th>
                 <th>Subtotal</th>
                 <th>Impuesto</th>
                 <th>Total</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody id="tablaCierreBody"></tbody>
@@ -359,6 +360,64 @@
           <div class="acciones">
             <button id="btnCancelarEdicion" type="button" class="btn secundario">Cancelar</button>
             <button type="submit" class="btn primario">Guardar Cambios</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL PARA EDITAR RECIBO EN EL CIERRE -->
+    <div id="modalEditarRecibo" class="modal-backdrop oculto no-print" role="dialog" aria-modal="true" aria-labelledby="tituloModalRecibo">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="tituloModalRecibo">Editar Recibo</h3>
+          <button id="btnCerrarModalRecibo" type="button" class="btn-icono" aria-label="Cerrar">&times;</button>
+        </div>
+        <form id="formEditarRecibo" class="form-stack">
+          <input type="hidden" id="editReciboId" />
+
+          <div class="fila-inputs">
+            <label>
+              Mesa / Comanda
+              <input type="text" id="editReciboMesa" required />
+            </label>
+            <label>
+              Mesero / Cajero
+              <input type="text" id="editReciboMesero" required />
+            </label>
+          </div>
+
+          <label>
+            Método de pago
+            <select id="editReciboMetodo">
+              <option value="efectivo">Efectivo</option>
+              <option value="tarjeta">Tarjeta</option>
+            </select>
+          </label>
+
+          <div class="fila-inputs">
+            <label>
+              Subtotal
+              <input type="number" id="editReciboSubtotal" step="0.01" min="0" required />
+            </label>
+            <label>
+              Impuesto
+              <input type="number" id="editReciboImpuesto" step="0.01" min="0" required />
+            </label>
+          </div>
+
+          <label>
+            Total
+            <input type="number" id="editReciboTotal" step="0.01" min="0" required />
+          </label>
+
+          <label class="checkbox-inline">
+            <input type="checkbox" id="editReciboAnulada" />
+            <span>Marcar recibo como anulado / cancelado (no suma al cierre)</span>
+          </label>
+
+          <div class="acciones">
+            <button id="btnCancelarEdicionRecibo" type="button" class="btn secundario">Cancelar</button>
+            <button type="submit" class="btn primario">Guardar Recibo</button>
           </div>
         </form>
       </div>
@@ -445,6 +504,25 @@
       <p id="tFilaCambio">Cambio: <span id="tCambio">$0.00</span></p>
     </div>
     <p id="ticketPie" class="ticket-centro gracias">¡Gracias por su preferencia!<br />THE GENTLEMEN</p>
+  </section>
+
+  <!-- FACTURA / REPORTE DE CIERRE PARA IMPRESORA -->
+  <section id="facturaCierreTicket" class="ticket" aria-live="polite">
+    <div class="ticket-centro">
+      <h3 id="cierreTicketTitulo">THE GENTLEMEN</h3>
+      <p id="cierreTicketSubtitulo" class="ticket-sub">CIERRE DE CAJA</p>
+      <p id="cierreTicketRango"></p>
+      <p id="cierreTicketGenerado"></p>
+    </div>
+    <hr />
+    <div id="cierreTicketProductos"></div>
+    <hr />
+    <div class="ticket-totales">
+      <p>Efectivo: <span id="ctEfectivo">$0.00</span></p>
+      <p>Tarjeta: <span id="ctTarjeta">$0.00</span></p>
+      <p class="t-bold">TOTAL GENERAL: <span id="ctTotalGeneral">$0.00</span></p>
+    </div>
+    <p class="ticket-centro gracias">Reporte de Cierre — THE GENTLEMEN</p>
   </section>
 
   <script src="db.js"></script>
