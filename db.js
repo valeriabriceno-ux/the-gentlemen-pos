@@ -1,12 +1,13 @@
 const DB_NAME = "GentlemanPOS_DB";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = {
   PRODUCTOS: "productos",
   CATEGORIAS: "categorias",
   COMANDAS: "comandas",
   CONFIG: "configuracion",
-  FACTURAS: "facturas"
+  FACTURAS: "facturas",
+  CIERRES: "cierres"
 };
 
 let dbInstancia = null;
@@ -30,6 +31,12 @@ function abrirBaseDatos() {
         });
         prodStore.createIndex("categoria", "categoria", { unique: false });
         prodStore.createIndex("nombre", "nombre", { unique: false });
+        prodStore.createIndex("serial", "serial", { unique: false });
+      } else {
+        const prodStore = event.currentTarget.transaction.objectStore(STORES.PRODUCTOS);
+        if (!prodStore.indexNames.contains("serial")) {
+          prodStore.createIndex("serial", "serial", { unique: false });
+        }
       }
 
       if (!db.objectStoreNames.contains(STORES.CATEGORIAS)) {
@@ -59,6 +66,13 @@ function abrirBaseDatos() {
           autoIncrement: true
         });
         factStore.createIndex("fecha", "fecha", { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains(STORES.CIERRES)) {
+        db.createObjectStore(STORES.CIERRES, {
+          keyPath: "id",
+          autoIncrement: true
+        });
       }
     };
 
@@ -253,6 +267,23 @@ async function dbEliminarFactura(id) {
   return ejecutarTransaccion(STORES.FACTURAS, "readwrite", (store, resolve, reject) => {
     const req = store.delete(Number(id));
     req.onsuccess = () => resolve(true);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// --- CIERRES ---
+async function dbRegistrarCierre(cierre) {
+  return ejecutarTransaccion(STORES.CIERRES, "readwrite", (store, resolve, reject) => {
+    const req = store.add(cierre);
+    req.onsuccess = () => resolve({ ...cierre, id: req.result });
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbObtenerCierres() {
+  return ejecutarTransaccion(STORES.CIERRES, "readonly", (store, resolve, reject) => {
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error);
   });
 }

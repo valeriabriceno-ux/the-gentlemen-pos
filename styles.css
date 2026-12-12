@@ -283,6 +283,64 @@ body {
   margin-top: 0.15rem;
 }
 
+/* Escáner de serial */
+.serial-bar {
+  background: #232833;
+  border: 1px solid #374151;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.serial-input-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.serial-input-group input {
+  flex: 1;
+  min-width: 210px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #4b5563;
+  background: #1a1d24;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.serial-estado {
+  font-size: 0.8rem;
+}
+
+.serial-ok {
+  color: #10b981;
+}
+
+.serial-error {
+  color: #f87171;
+}
+
+.camara-serial-wrap {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.camara-serial-wrap video {
+  width: 100%;
+  max-width: 340px;
+  border-radius: 8px;
+  border: 1px solid #4b5563;
+  background: #000;
+}
+
 .contenedor-seccion {
   grid-template-columns: 1fr;
   padding: 1.25rem;
@@ -477,7 +535,13 @@ body {
 .item-nombre {
   font-weight: 700;
   font-size: 1rem;
-  margin: 0.45rem 0;
+  margin: 0.45rem 0 0.25rem;
+}
+
+.item-serial {
+  font-size: 0.74rem;
+  color: #93c5fd;
+  margin-bottom: 0.3rem;
 }
 
 .item-stock {
@@ -862,7 +926,7 @@ body {
 
 .cierre-resumen-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
   gap: 1rem;
   margin: 1rem 0 1.25rem;
 }
@@ -893,6 +957,15 @@ body {
   color: #d1d5db;
 }
 
+.cierre-subseccion {
+  margin-top: 1.35rem;
+}
+
+.cierre-subseccion h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1.02rem;
+}
+
 .badge-pago {
   display: inline-block;
   width: fit-content;
@@ -912,6 +985,16 @@ body {
   color: #60a5fa;
 }
 
+.badge-bebidas {
+  background: rgba(168, 85, 247, 0.18);
+  color: #c084fc;
+}
+
+.badge-comida {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+}
+
 .badge-general {
   background: rgba(243, 244, 246, 0.12);
   color: #f3f4f6;
@@ -920,6 +1003,11 @@ body {
 .badge-anulada {
   background: rgba(239, 68, 68, 0.18);
   color: #f87171;
+}
+
+.badge-cerrada {
+  background: rgba(107, 114, 128, 0.25);
+  color: #d1d5db;
 }
 
 /* Modal editar producto / recibo */
@@ -979,7 +1067,8 @@ body {
   .no-print,
   #pantallaInicio,
   #appPrincipal,
-  .modal-backdrop {
+  .modal-backdrop,
+  .ticket {
     display: none !important;
   }
 
@@ -990,8 +1079,8 @@ body {
     padding: 0;
   }
 
-  .ticket {
-    display: block;
+  .ticket.ticket-imprimir-activo {
+    display: block !important;
     width: var(--ancho-ticket, 72mm);
     margin: 0 auto;
     font-family: "Courier New", Courier, monospace;

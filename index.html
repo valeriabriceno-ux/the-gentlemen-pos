@@ -83,8 +83,28 @@
         <div id="listaMesasTabs" class="mesas-tabs"></div>
       </section>
 
-      <!-- Catálogo dinámico por categorías -->
+      <!-- Escáner de serial + Catálogo dinámico por categorías -->
       <section class="panel">
+        <div class="serial-bar">
+          <div class="serial-input-group">
+            <input
+              type="text"
+              id="serialScanInput"
+              placeholder="Escanear o escribir serial / código de barras del producto..."
+              aria-label="Serial del producto"
+            />
+            <button id="btnBuscarSerial" type="button" class="btn primario btn-sm">Agregar Serial</button>
+            <button id="btnCamaraSerial" type="button" class="btn secundario btn-sm">Cámara</button>
+          </div>
+          <small id="serialEstadoMsg" class="serial-estado texto-tenue">
+            Listo para escanear serial o código de barras.
+          </small>
+          <div id="camaraSerialWrap" class="camara-serial-wrap oculto">
+            <video id="videoSerialScan" playsinline muted></video>
+            <button id="btnCerrarCamaraSerial" type="button" class="btn peligro btn-sm">Detener Cámara</button>
+          </div>
+        </div>
+
         <div id="tabsCategorias" class="tabs"></div>
         <div id="menuGrid" class="menu-grid"></div>
       </section>
@@ -206,6 +226,11 @@
               </label>
 
               <label>
+                Serial / Código de barras (opcional para escanear)
+                <input type="text" id="invSerial" placeholder="Ej. 7501234567890 o SN-001" />
+              </label>
+
+              <label>
                 Categoría
                 <select id="invCategoria" required></select>
               </label>
@@ -247,6 +272,7 @@
                     <input type="checkbox" id="checkTodosInventario" title="Seleccionar todos" />
                   </th>
                   <th>Producto</th>
+                  <th>Serial</th>
                   <th>Categoría</th>
                   <th>Precio</th>
                   <th>Stock</th>
@@ -265,8 +291,8 @@
       <div class="panel">
         <div class="panel-header-flex">
           <div>
-            <h2>Cierre de Efectivo y Tarjeta</h2>
-            <small class="texto-tenue">Elige un día o un rango de fechas, edita, cancela o borra recibos</small>
+            <h2>Cierre de Efectivo, Tarjeta, Bebidas, Comida y Categorías</h2>
+            <small class="texto-tenue">Al generar cierre se cierra el ciclo actual sin devolver stock al inventario</small>
           </div>
           <div class="cierre-filtros">
             <label class="cierre-campo-fecha">
@@ -297,6 +323,20 @@
             <small id="cierreTarjetaDetalle" class="texto-tenue">Sub: $0.00 · Imp: $0.00</small>
           </div>
 
+          <div class="cierre-tarjeta-resumen cierre-bebidas">
+            <span class="badge-pago badge-bebidas">Cierre Bebidas</span>
+            <strong id="cierreBebidasTotal" class="cierre-monto">$0.00</strong>
+            <span id="cierreBebidasCount" class="cierre-meta">0 unidades</span>
+            <small class="texto-tenue">Total de bebidas vendidas</small>
+          </div>
+
+          <div class="cierre-tarjeta-resumen cierre-comida">
+            <span class="badge-pago badge-comida">Cierre Comida</span>
+            <strong id="cierreComidaTotal" class="cierre-monto">$0.00</strong>
+            <span id="cierreComidaCount" class="cierre-meta">0 unidades</span>
+            <small class="texto-tenue">Total de comida vendida</small>
+          </div>
+
           <div class="cierre-tarjeta-resumen cierre-general">
             <span class="badge-pago badge-general">Total General</span>
             <strong id="cierreGeneralTotal" class="cierre-monto">$0.00</strong>
@@ -305,22 +345,41 @@
           </div>
         </div>
 
-        <div class="tabla-wrap">
-          <table class="tabla-datos">
-            <thead>
-              <tr>
-                <th>Recibo / Fecha</th>
-                <th>Mesa / Mesero</th>
-                <th>Detalle</th>
-                <th>Estado / Método</th>
-                <th>Subtotal</th>
-                <th>Impuesto</th>
-                <th>Total</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="tablaCierreBody"></tbody>
-          </table>
+        <div class="cierre-subseccion">
+          <h3>Cierre por Categoría</h3>
+          <div class="tabla-wrap">
+            <table class="tabla-datos">
+              <thead>
+                <tr>
+                  <th>Categoría</th>
+                  <th>Unidades Vendidas</th>
+                  <th>Total Vendido</th>
+                </tr>
+              </thead>
+              <tbody id="tablaCierreCategoriasBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="cierre-subseccion">
+          <h3>Recibos del Ciclo / Rango</h3>
+          <div class="tabla-wrap">
+            <table class="tabla-datos">
+              <thead>
+                <tr>
+                  <th>Recibo / Fecha</th>
+                  <th>Mesa / Mesero</th>
+                  <th>Detalle</th>
+                  <th>Estado / Método</th>
+                  <th>Subtotal</th>
+                  <th>Impuesto</th>
+                  <th>Total</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tablaCierreBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -338,6 +397,11 @@
           <label>
             Nombre del producto
             <input type="text" id="editProdNombre" required />
+          </label>
+
+          <label>
+            Serial / Código de barras
+            <input type="text" id="editProdSerial" />
           </label>
 
           <label>
@@ -518,6 +582,8 @@
     <div id="cierreTicketProductos"></div>
     <hr />
     <div class="ticket-totales">
+      <p>Bebidas: <span id="ctBebidas">0 uds · $0.00</span></p>
+      <p>Comida: <span id="ctComida">0 uds · $0.00</span></p>
       <p>Efectivo: <span id="ctEfectivo">$0.00</span></p>
       <p>Tarjeta: <span id="ctTarjeta">$0.00</span></p>
       <p class="t-bold">TOTAL GENERAL: <span id="ctTotalGeneral">$0.00</span></p>
