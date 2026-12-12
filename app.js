@@ -16,6 +16,7 @@ let comandaActivaId = null;
 let categoriaActiva = "todos";
 let seleccionadosInventario = new Set();
 let facturasCacheCierre = [];
+let ultimoEstadoCierre = null;
 let camaraStream = null;
 let camaraLoopId = null;
 
@@ -133,7 +134,6 @@ function aplicarConfiguracionEnUI() {
   renderTablaInventario();
 }
 
-// Control exclusivo de impresión para evitar tickets superpuestos o cambiados
 function imprimirTicketExclusivo(idSeccionTicket) {
   const secciones = document.querySelectorAll(".ticket");
   secciones.forEach((sec) => {
@@ -248,6 +248,10 @@ document.getElementById("formCategoria").addEventListener("submit", async (e) =>
   input.value = "";
   renderCategoriasUI();
   renderMenu();
+
+  if (document.getElementById("vista-cierre").classList.contains("activa")) {
+    await renderizarCierre({ imprimirFactura: false, ejecutarCierreCiclo: false });
+  }
 });
 
 async function eliminarCategoria(id) {
@@ -266,9 +270,13 @@ async function eliminarCategoria(id) {
   categorias = categorias.filter((c) => c.id !== id);
   renderCategoriasUI();
   renderMenu();
+
+  if (document.getElementById("vista-cierre").classList.contains("activa")) {
+    await renderizarCierre({ imprimirFactura: false, ejecutarCierreCiclo: false });
+  }
 }
 
-// Navegación entre pantalla de inicio (logo) y vistas internas
+// Navegación
 const pantallaInicio = document.getElementById("pantallaInicio");
 const appPrincipal = document.getElementById("appPrincipal");
 
@@ -315,7 +323,7 @@ document.querySelectorAll(".nav-btn[data-vista]").forEach((btn) => {
   });
 });
 
-// Gestión de múltiples mesas / comandas abiertas en BD
+// Mesas / comandas
 function renderMesas() {
   const cont = document.getElementById("listaMesasTabs");
   const resumen = document.getElementById("resumenMesas");
@@ -376,7 +384,6 @@ document.getElementById("nuevaMesaNombre").addEventListener("keydown", (e) => {
   }
 });
 
-// Cancelar / descartar comanda antes de cobrar o cerrar mesa
 document.getElementById("btnCerrarMesa").addEventListener("click", async () => {
   const activa = obtenerComandaActiva();
   if (!activa) return;
@@ -426,7 +433,6 @@ document.getElementById("meseroInput").addEventListener("input", async (e) => {
   await dbGuardarComanda({ ...activa });
 });
 
-// Check / Equis para activar o quitar impuesto en la comanda activa
 document.getElementById("btnToggleImpuestoComanda").addEventListener("click", async () => {
   const activa = obtenerComandaActiva();
   if (!activa) return;
@@ -436,7 +442,6 @@ document.getElementById("btnToggleImpuestoComanda").addEventListener("click", as
   renderMesas();
 });
 
-// Método de pago y cálculo de cambio en efectivo
 function actualizarUIPago(activa, total) {
   const btnEfectivo = document.getElementById("btnPagoEfectivo");
   const btnTarjeta = document.getElementById("btnPagoTarjeta");
@@ -500,7 +505,7 @@ document.getElementById("montoRecibidoInput").addEventListener("input", async (e
   actualizarUIPago(activa, total);
 });
 
-// Escáner de serial / código de barras
+// Escáner de serial
 async function procesarSerialEscaneado(serialRaw) {
   const codigo = String(serialRaw || "").trim();
   const estadoEl = document.getElementById("serialEstadoMsg");
@@ -609,7 +614,7 @@ document.getElementById("btnCamaraSerial").addEventListener("click", async () =>
           return;
         }
       } catch (_err) {
-        // continuar bucle
+        // continuar
       }
       camaraLoopId = requestAnimationFrame(escanearFrame);
     };
@@ -623,7 +628,7 @@ document.getElementById("btnCamaraSerial").addEventListener("click", async () =>
   }
 });
 
-// Menú y orden de la comanda activa
+// Menú y orden
 const menuGrid = document.getElementById("menuGrid");
 const listaOrden = document.getElementById("listaOrden");
 
@@ -765,7 +770,7 @@ function renderOrden() {
   actualizarUIPago(activa, total);
 }
 
-// Inventario en BD: agregar, editar, listar, borrar uno, borrar seleccionados y borrar todo
+// Inventario
 const tablaInventarioBody = document.getElementById("tablaInventarioBody");
 const checkTodosInventario = document.getElementById("checkTodosInventario");
 const btnBorrarSeleccionados = document.getElementById("btnBorrarSeleccionados");
@@ -1041,7 +1046,7 @@ document.getElementById("formInventario").addEventListener("submit", async (e) =
   renderTablaInventario();
 });
 
-// Configuración en BD
+// Configuración
 document.getElementById("formConfig").addEventListener("submit", async (e) => {
   e.preventDefault();
   config = {
@@ -1069,13 +1074,22 @@ document.getElementById("formConfig").addEventListener("submit", async (e) => {
   }, 1500);
 });
 
-// Cierre de efectivo y tarjeta + bebidas, comida y categorías + cierre de ciclo sin devolver stock
+// Cierre por categoría, bebidas, comida y total general
 function analizarDesgloseCierre(facturasValidas) {
   const bebidas = { cantidad: 0, monto: 0 };
   const comida = { cantidad: 0, monto: 0 };
   const otros = { cantidad: 0, monto: 0 };
   const porCategoria = new Map();
   const porProducto = new Map();
+
+  categorias.forEach((cat) => {
+    porCategoria.set(cat.nombre, {
+      categoria: cat.nombre,
+      tipo: clasificarTipoProducto(cat.nombre),
+      cantidad: 0,
+      monto: 0
+    });
+  });
 
   for (const f of facturasValidas) {
     if (!Array.isArray(f.items)) continue;
@@ -1098,7 +1112,12 @@ function analizarDesgloseCierre(facturasValidas) {
       }
 
       if (!porCategoria.has(catNombre)) {
-        porCategoria.set(catNombre, { categoria: catNombre, cantidad: 0, monto: 0 });
+        porCategoria.set(catNombre, {
+          categoria: catNombre,
+          tipo,
+          cantidad: 0,
+          monto: 0
+        });
       }
       const cEntry = porCategoria.get(catNombre);
       cEntry.cantidad += cant;
@@ -1109,6 +1128,7 @@ function analizarDesgloseCierre(facturasValidas) {
         porProducto.set(prodKey, {
           nombre: item.nombre || "Producto",
           categoria: catNombre,
+          tipo,
           cantidad: 0,
           monto: 0
         });
@@ -1128,43 +1148,126 @@ function analizarDesgloseCierre(facturasValidas) {
   };
 }
 
-function imprimirFacturaCierre({ desde, hasta, resumen, desglose, numeroCierre }) {
-  const ahoraTexto = new Date().toLocaleString();
+function construirContenidoTicketCierre({ desglose, resumen, filtroCategoria = null, filtroGrupo = null }) {
+  if (filtroCategoria) {
+    const catInfo = desglose.categorias.find((c) => c.categoria === filtroCategoria) || {
+      categoria: filtroCategoria,
+      cantidad: 0,
+      monto: 0
+    };
+    const itemsCat = desglose.productos.filter((p) => p.categoria === filtroCategoria);
+    const lineasItems = itemsCat.length
+      ? itemsCat
+          .map(
+            (p) => `
+            <div class="ticket-linea">
+              <span>${p.cantidad}x ${p.nombre}</span>
+              <span>${formatoMoneda(p.monto)}</span>
+            </div>
+          `
+          )
+          .join("")
+      : `<p class="ticket-centro">Sin ventas en esta categoría.</p>`;
 
-  document.getElementById("cierreTicketTitulo").textContent = config.nombreNegocio;
-  document.getElementById("cierreTicketSubtitulo").textContent =
-    numeroCierre ? `CIERRE #${numeroCierre} DE CAJA` : "CIERRE DE CAJA Y VENTAS";
-  document.getElementById("cierreTicketRango").textContent = `Rango: ${desde} a ${hasta}`;
-  document.getElementById("cierreTicketGenerado").textContent = `Emitido: ${ahoraTexto}`;
+    return {
+      subtitulo: `CIERRE TOTAL — ${String(filtroCategoria).toUpperCase()}`,
+      cuerpoHtml: `<div class="ticket-sub"><strong>DETALLE (${catInfo.cantidad} uds):</strong></div>` + lineasItems,
+      total: catInfo.monto
+    };
+  }
 
-  const lineasProductos = desglose.productos.length
-    ? desglose.productos
+  if (filtroGrupo === "bebida") {
+    const itemsBeb = desglose.productos.filter((p) => p.tipo === "bebida");
+    const lineasBeb = itemsBeb.length
+      ? itemsBeb
+          .map(
+            (p) => `
+            <div class="ticket-linea">
+              <span>${p.cantidad}x ${p.nombre} (${p.categoria})</span>
+              <span>${formatoMoneda(p.monto)}</span>
+            </div>
+          `
+          )
+          .join("")
+      : `<p class="ticket-centro">Sin bebidas vendidas en este rango.</p>`;
+
+    return {
+      subtitulo: "CIERRE TOTAL DE BEBIDAS",
+      cuerpoHtml:
+        `<div class="ticket-sub"><strong>BEBIDAS (${desglose.bebidas.cantidad} uds):</strong></div>` + lineasBeb,
+      total: desglose.bebidas.monto
+    };
+  }
+
+  if (filtroGrupo === "comida") {
+    const itemsCom = desglose.productos.filter((p) => p.tipo === "comida");
+    const lineasCom = itemsCom.length
+      ? itemsCom
+          .map(
+            (p) => `
+            <div class="ticket-linea">
+              <span>${p.cantidad}x ${p.nombre} (${p.categoria})</span>
+              <span>${formatoMoneda(p.monto)}</span>
+            </div>
+          `
+          )
+          .join("")
+      : `<p class="ticket-centro">Sin comida vendida en este rango.</p>`;
+
+    return {
+      subtitulo: "CIERRE TOTAL DE COMIDA",
+      cuerpoHtml:
+        `<div class="ticket-sub"><strong>COMIDA (${desglose.comida.cantidad} uds):</strong></div>` + lineasCom,
+      total: desglose.comida.monto
+    };
+  }
+
+  const lineasCategorias = desglose.categorias.length
+    ? `<div class="ticket-sub"><strong>CIERRE POR CATEGORÍA:</strong></div>` +
+      desglose.categorias
         .map(
-          (p) => `
+          (c) => `
           <div class="ticket-linea">
-            <span>${p.cantidad}x ${p.nombre} (${p.categoria})</span>
-            <span>${formatoMoneda(p.monto)}</span>
+            <span>${c.categoria} (${c.cantidad} uds)</span>
+            <span>${formatoMoneda(c.monto)}</span>
           </div>
         `
         )
         .join("")
     : `<p class="ticket-centro">Sin ventas válidas en este ciclo.</p>`;
 
-  const lineasCategorias = desglose.categorias.length
-    ? `<hr /><div class="ticket-sub"><strong>POR CATEGORÍA:</strong></div>` +
-      desglose.categorias
-        .map(
-          (c) => `
-          <div class="ticket-linea">
-            <span>${c.categoria} (${c.cantidad})</span>
-            <span>${formatoMoneda(c.monto)}</span>
-          </div>
-        `
-        )
-        .join("")
-    : "";
+  return {
+    subtitulo: "CIERRE GENERAL DE CAJA",
+    cuerpoHtml: lineasCategorias,
+    total: resumen.general.total
+  };
+}
 
-  document.getElementById("cierreTicketProductos").innerHTML = lineasProductos + lineasCategorias;
+function imprimirFacturaCierre({
+  desde,
+  hasta,
+  resumen,
+  desglose,
+  numeroCierre,
+  filtroCategoria = null,
+  filtroGrupo = null
+}) {
+  const ahoraTexto = new Date().toLocaleString();
+  const detalle = construirContenidoTicketCierre({
+    desglose,
+    resumen,
+    filtroCategoria,
+    filtroGrupo
+  });
+
+  document.getElementById("cierreTicketTitulo").textContent = config.nombreNegocio;
+  document.getElementById("cierreTicketSubtitulo").textContent =
+    !filtroCategoria && !filtroGrupo && numeroCierre
+      ? `CIERRE #${numeroCierre} — ${detalle.subtitulo}`
+      : detalle.subtitulo;
+  document.getElementById("cierreTicketRango").textContent = `Rango: ${desde} a ${hasta}`;
+  document.getElementById("cierreTicketGenerado").textContent = `Emitido: ${ahoraTexto}`;
+  document.getElementById("cierreTicketProductos").innerHTML = detalle.cuerpoHtml;
 
   document.getElementById("ctBebidas").textContent =
     `${desglose.bebidas.cantidad} uds · ${formatoMoneda(desglose.bebidas.monto)}`;
@@ -1172,9 +1275,36 @@ function imprimirFacturaCierre({ desde, hasta, resumen, desglose, numeroCierre }
     `${desglose.comida.cantidad} uds · ${formatoMoneda(desglose.comida.monto)}`;
   document.getElementById("ctEfectivo").textContent = formatoMoneda(resumen.efectivo.total);
   document.getElementById("ctTarjeta").textContent = formatoMoneda(resumen.tarjeta.total);
-  document.getElementById("ctTotalGeneral").textContent = formatoMoneda(resumen.general.total);
+  document.getElementById("ctTotalGeneral").textContent = formatoMoneda(detalle.total);
 
   imprimirTicketExclusivo("facturaCierreTicket");
+}
+
+function imprimirCierreCategoria(nombreCategoria) {
+  if (!ultimoEstadoCierre) return;
+  imprimirFacturaCierre({
+    ...ultimoEstadoCierre,
+    filtroCategoria: nombreCategoria,
+    filtroGrupo: null
+  });
+}
+
+function imprimirCierreGrupo(grupo) {
+  if (!ultimoEstadoCierre) return;
+  imprimirFacturaCierre({
+    ...ultimoEstadoCierre,
+    filtroCategoria: null,
+    filtroGrupo: grupo
+  });
+}
+
+function imprimirCierreGeneral() {
+  if (!ultimoEstadoCierre) return;
+  imprimirFacturaCierre({
+    ...ultimoEstadoCierre,
+    filtroCategoria: null,
+    filtroGrupo: null
+  });
 }
 
 async function inicializarYRenderizarCierre() {
@@ -1207,7 +1337,6 @@ async function renderizarCierre({ imprimirFactura = false, ejecutarCierreCiclo =
   let todasFacturas = await dbObtenerFacturas();
   facturasCacheCierre = todasFacturas;
 
-  // En un cierre de jornada se consideran las facturas abiertas (no cerradas aún en un cierre previo) dentro del rango
   let facturasFiltradas = todasFacturas
     .filter((f) => {
       const clave = f.fechaClave || obtenerClaveFechaLocal(f.fecha);
@@ -1281,23 +1410,76 @@ async function renderizarCierre({ imprimirFactura = false, ejecutarCierreCiclo =
   document.getElementById("cierreComidaTotal").textContent = formatoMoneda(desglose.comida.monto);
   document.getElementById("cierreComidaCount").textContent = `${desglose.comida.cantidad} unidades`;
 
+  const gridCategorias = document.getElementById("gridCierreCategorias");
+  const botonesImprimirCat = document.getElementById("botonesImprimirCategorias");
   const tbodyCategorias = document.getElementById("tablaCierreCategoriasBody");
+
+  gridCategorias.innerHTML = "";
+  botonesImprimirCat.innerHTML = "";
   tbodyCategorias.innerHTML = "";
+
   if (desglose.categorias.length === 0) {
+    gridCategorias.innerHTML = `<p class="texto-tenue">Crea categorías en Inventario para generar el cierre total de cada categoría.</p>`;
     tbodyCategorias.innerHTML = `
       <tr>
-        <td colspan="3" class="texto-tenue">Sin ventas por categoría en este rango.</td>
+        <td colspan="5" class="texto-tenue">Sin categorías ni ventas por categoría en este rango.</td>
       </tr>
     `;
   } else {
     desglose.categorias.forEach((cat) => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
+      const catEscapada = String(cat.categoria).replace(/'/g, "\\'");
+      const claseBadge =
+        cat.tipo === "bebida"
+          ? "badge-bebidas"
+          : cat.tipo === "comida"
+            ? "badge-comida"
+            : "badge-general";
+      const textoTipo =
+        cat.tipo === "bebida" ? "Bebidas" : cat.tipo === "comida" ? "Comida" : "General";
+
+      const card = document.createElement("div");
+      card.className = "cierre-tarjeta-resumen";
+      card.innerHTML = `
+        <div class="cierre-tarjeta-top">
+          <span class="badge-pago ${claseBadge}">${cat.categoria}</span>
+          <button
+            type="button"
+            class="btn secundario btn-imprimir-tarjeta"
+            onclick="imprimirCierreCategoria('${catEscapada}')"
+          >
+            Imprimir
+          </button>
+        </div>
+        <strong class="cierre-monto">${formatoMoneda(cat.monto)}</strong>
+        <span class="cierre-meta">${cat.cantidad} ${cat.cantidad === 1 ? "unidad" : "unidades"}</span>
+        <small class="texto-tenue">Cierre total de ${cat.categoria}</small>
+      `;
+      gridCategorias.appendChild(card);
+
+      const btnQuick = document.createElement("button");
+      btnQuick.type = "button";
+      btnQuick.className = "btn secundario btn-sm";
+      btnQuick.textContent = `Imprimir ${cat.categoria}`;
+      btnQuick.addEventListener("click", () => imprimirCierreCategoria(cat.categoria));
+      botonesImprimirCat.appendChild(btnQuick);
+
+      const trCat = document.createElement("tr");
+      trCat.innerHTML = `
         <td><strong>${cat.categoria}</strong></td>
+        <td><span class="badge-pago ${claseBadge}">${textoTipo}</span></td>
         <td>${cat.cantidad}</td>
         <td><strong>${formatoMoneda(cat.monto)}</strong></td>
+        <td>
+          <button
+            type="button"
+            class="btn secundario btn-sm"
+            onclick="imprimirCierreCategoria('${catEscapada}')"
+          >
+            Imprimir
+          </button>
+        </td>
       `;
-      tbodyCategorias.appendChild(tr);
+      tbodyCategorias.appendChild(trCat);
     });
   }
 
@@ -1330,6 +1512,8 @@ async function renderizarCierre({ imprimirFactura = false, ejecutarCierreCiclo =
     todasFacturas = await dbObtenerFacturas();
     facturasCacheCierre = todasFacturas;
   }
+
+  ultimoEstadoCierre = { desde, hasta, resumen, desglose, numeroCierre };
 
   const tbody = document.getElementById("tablaCierreBody");
   tbody.innerHTML = "";
@@ -1386,6 +1570,7 @@ async function renderizarCierre({ imprimirFactura = false, ejecutarCierreCiclo =
   }
 }
 
+// Editar / cancelar / borrar recibos
 const modalEditarRecibo = document.getElementById("modalEditarRecibo");
 const formEditarRecibo = document.getElementById("formEditarRecibo");
 
@@ -1446,7 +1631,6 @@ formEditarRecibo.addEventListener("submit", async (e) => {
   const metodoPago = document.getElementById("editReciboMetodo").value === "tarjeta" ? "tarjeta" : "efectivo";
   const anulada = document.getElementById("editReciboAnulada").checked;
 
-  // No restauramos stock automáticamente para que el inventario siga descontado hasta agotarse
   const actualizado = {
     ...original,
     mesa: document.getElementById("editReciboMesa").value.trim() || "Sin mesa",
@@ -1535,7 +1719,7 @@ document.getElementById("cierreFechaHasta").addEventListener("change", () => {
   renderizarCierre({ imprimirFactura: false, ejecutarCierreCiclo: false });
 });
 
-// Facturación, descuento de stock en BD, registro de factura e impresión
+// Facturación
 async function descontarStockComandaEnBD(comanda) {
   for (const itemOrden of comanda.items) {
     const prod = inventario.find((p) => p.id === itemOrden.id);
@@ -1668,6 +1852,9 @@ window.abrirModalEditarRecibo = abrirModalEditarRecibo;
 window.cancelarRecibo = cancelarRecibo;
 window.reactivarRecibo = reactivarRecibo;
 window.borrarRecibo = borrarRecibo;
+window.imprimirCierreCategoria = imprimirCierreCategoria;
+window.imprimirCierreGrupo = imprimirCierreGrupo;
+window.imprimirCierreGeneral = imprimirCierreGeneral;
 
 async function iniciarAplicacion() {
   await abrirBaseDatos();

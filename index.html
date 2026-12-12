@@ -324,21 +324,48 @@
           </div>
 
           <div class="cierre-tarjeta-resumen cierre-bebidas">
-            <span class="badge-pago badge-bebidas">Cierre Bebidas</span>
+            <div class="cierre-tarjeta-top">
+              <span class="badge-pago badge-bebidas">Cierre Bebidas</span>
+              <button
+                type="button"
+                class="btn secundario btn-imprimir-tarjeta"
+                onclick="imprimirCierreGrupo('bebida')"
+              >
+                Imprimir
+              </button>
+            </div>
             <strong id="cierreBebidasTotal" class="cierre-monto">$0.00</strong>
             <span id="cierreBebidasCount" class="cierre-meta">0 unidades</span>
             <small class="texto-tenue">Total de bebidas vendidas</small>
           </div>
 
           <div class="cierre-tarjeta-resumen cierre-comida">
-            <span class="badge-pago badge-comida">Cierre Comida</span>
+            <div class="cierre-tarjeta-top">
+              <span class="badge-pago badge-comida">Cierre Comida</span>
+              <button
+                type="button"
+                class="btn secundario btn-imprimir-tarjeta"
+                onclick="imprimirCierreGrupo('comida')"
+              >
+                Imprimir
+              </button>
+            </div>
             <strong id="cierreComidaTotal" class="cierre-monto">$0.00</strong>
             <span id="cierreComidaCount" class="cierre-meta">0 unidades</span>
             <small class="texto-tenue">Total de comida vendida</small>
           </div>
 
           <div class="cierre-tarjeta-resumen cierre-general">
-            <span class="badge-pago badge-general">Total General</span>
+            <div class="cierre-tarjeta-top">
+              <span class="badge-pago badge-general">Total General</span>
+              <button
+                type="button"
+                class="btn secundario btn-imprimir-tarjeta"
+                onclick="imprimirCierreGeneral()"
+              >
+                Imprimir Todo
+              </button>
+            </div>
             <strong id="cierreGeneralTotal" class="cierre-monto">$0.00</strong>
             <span id="cierreGeneralCount" class="cierre-meta">0 recibos válidos</span>
             <small id="cierreGeneralDetalle" class="texto-tenue">Sub: $0.00 · Imp: $0.00</small>
@@ -346,14 +373,20 @@
         </div>
 
         <div class="cierre-subseccion">
-          <h3>Cierre por Categoría</h3>
-          <div class="tabla-wrap">
+          <div class="panel-header-flex">
+            <h3>Cierre Total por Categoría</h3>
+            <div id="botonesImprimirCategorias" class="acciones-inventario"></div>
+          </div>
+          <div id="gridCierreCategorias" class="cierre-categorias-grid"></div>
+          <div class="tabla-wrap" style="margin-top: 0.85rem;">
             <table class="tabla-datos">
               <thead>
                 <tr>
                   <th>Categoría</th>
+                  <th>Tipo</th>
                   <th>Unidades Vendidas</th>
-                  <th>Total Vendido</th>
+                  <th>Cierre Total</th>
+                  <th>Imprimir</th>
                 </tr>
               </thead>
               <tbody id="tablaCierreCategoriasBody"></tbody>
