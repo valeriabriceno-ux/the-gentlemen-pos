@@ -565,6 +565,15 @@
             </select>
           </label>
 
+          <label>
+            Copias de ticket al facturar
+            <select id="cfgCopiasTicket">
+              <option value="1">1 ticket (Solo original)</option>
+              <option value="2">2 tickets (Original + 1 copia)</option>
+              <option value="3">3 tickets (Original + 2 copias)</option>
+            </select>
+          </label>
+
           <div class="acciones">
             <button type="submit" class="btn primario">Guardar Configuración</button>
           </div>
@@ -585,6 +594,7 @@
       />
       <h3 id="ticketTitulo">THE GENTLEMEN</h3>
       <p id="ticketSubtitulo" class="ticket-sub">BARBERSHOP & LOUNGE</p>
+      <p id="ticketCopiaBadge" class="ticket-copia oculto">*** COPIA DE TICKET ***</p>
       <p id="ticketRnc">RNC: 131-45678-9</p>
       <p id="ticketFecha"></p>
       <p id="ticketMesa"></p>

@@ -5,7 +5,8 @@ const CONFIG_BASE = {
   moneda: "$",
   impuestoPorcentaje: 0,
   aplicarImpuesto: false,
-  anchoTicket: "72mm"
+  anchoTicket: "72mm",
+  copiasTicket: 1
 };
 
 let categorias = [];
@@ -126,6 +127,7 @@ function aplicarConfiguracionEnUI() {
   document.getElementById("cfgImpuesto").value = config.impuestoPorcentaje;
   document.getElementById("cfgAplicarImpuesto").checked = Boolean(config.aplicarImpuesto);
   document.getElementById("cfgAnchoTicket").value = config.anchoTicket;
+  document.getElementById("cfgCopiasTicket").value = String(config.copiasTicket || 1);
 
   renderCategoriasUI();
   renderMesas();
@@ -134,25 +136,44 @@ function aplicarConfiguracionEnUI() {
   renderTablaInventario();
 }
 
-function imprimirTicketExclusivo(idSeccionTicket) {
+function imprimirTicketExclusivo(idSeccionTicket, cantidadCopias = 1, esCopiaInicial = false) {
   const secciones = document.querySelectorAll(".ticket");
-  secciones.forEach((sec) => {
-    sec.classList.remove("ticket-imprimir-activo");
-  });
-
   const objetivo = document.getElementById(idSeccionTicket);
-  if (objetivo) {
-    objetivo.classList.add("ticket-imprimir-activo");
-  }
+  const badgeCopia = document.getElementById("ticketCopiaBadge");
+  const totalCopias = Math.max(1, Number(cantidadCopias) || 1);
 
-  const limpiar = () => {
+  if (!objetivo) return;
+
+  const ejecutarImpresionDeTurno = (indiceActual) => {
     secciones.forEach((sec) => sec.classList.remove("ticket-imprimir-activo"));
-    window.removeEventListener("afterprint", limpiar);
+
+    if (idSeccionTicket === "facturaTicket" && badgeCopia) {
+      const marcarComoCopia = esCopiaInicial || indiceActual > 0;
+      badgeCopia.classList.toggle("oculto", !marcarComoCopia);
+    }
+
+    objetivo.classList.add("ticket-imprimir-activo");
+
+    let yaLimpiado = false;
+    const continuar = () => {
+      if (yaLimpiado) return;
+      yaLimpiado = true;
+      objetivo.classList.remove("ticket-imprimir-activo");
+      window.removeEventListener("afterprint", continuar);
+
+      if (indiceActual + 1 < totalCopias) {
+        setTimeout(() => ejecutarImpresionDeTurno(indiceActual + 1), 350);
+      } else if (badgeCopia) {
+        badgeCopia.classList.add("oculto");
+      }
+    };
+
+    window.addEventListener("afterprint", continuar);
+    window.print();
+    setTimeout(continuar, 900);
   };
 
-  window.addEventListener("afterprint", limpiar);
-  window.print();
-  setTimeout(limpiar, 800);
+  ejecutarImpresionDeTurno(0);
 }
 
 // Categorías en BD y UI
@@ -1056,7 +1077,8 @@ document.getElementById("formConfig").addEventListener("submit", async (e) => {
     moneda: document.getElementById("cfgMoneda").value.trim() || "$",
     impuestoPorcentaje: Math.max(0, parseFloat(document.getElementById("cfgImpuesto").value) || 0),
     aplicarImpuesto: document.getElementById("cfgAplicarImpuesto").checked,
-    anchoTicket: document.getElementById("cfgAnchoTicket").value
+    anchoTicket: document.getElementById("cfgAnchoTicket").value,
+    copiasTicket: Math.max(1, parseInt(document.getElementById("cfgCopiasTicket").value, 10) || 1)
   };
 
   for (const cmd of comandas) {
@@ -1277,7 +1299,7 @@ function imprimirFacturaCierre({
   document.getElementById("ctTarjeta").textContent = formatoMoneda(resumen.tarjeta.total);
   document.getElementById("ctTotalGeneral").textContent = formatoMoneda(detalle.total);
 
-  imprimirTicketExclusivo("facturaCierreTicket");
+  imprimirTicketExclusivo("facturaCierreTicket", 1, false);
 }
 
 function imprimirCierreCategoria(nombreCategoria) {
@@ -1305,6 +1327,64 @@ function imprimirCierreGeneral() {
     filtroCategoria: null,
     filtroGrupo: null
   });
+}
+
+function imprimirCopiaRecibo(id) {
+  const rec = facturasCacheCierre.find((r) => Number(r.id) === Number(id));
+  if (!rec) return;
+
+  const subtotal = Number(rec.subtotal || 0);
+  const impuesto = Number(rec.impuesto || 0);
+  const total = Number(rec.total || 0);
+  const esEfectivo = rec.metodoPago !== "tarjeta";
+  const recibido = esEfectivo ? Number(rec.montoRecibido || total) : total;
+  const cambio = esEfectivo ? Math.max(0, recibido - total) : 0;
+
+  document.getElementById("ticketTitulo").textContent = config.nombreNegocio;
+  document.getElementById("ticketSubtitulo").textContent = config.subtitulo;
+  document.getElementById("ticketRnc").textContent = config.rnc;
+  document.getElementById("ticketFecha").textContent = rec.fechaTexto || rec.fecha || "";
+  document.getElementById("ticketMesa").textContent = `${rec.mesa || "Sin mesa"} | Atiende: ${rec.mesero || "Caja"}`;
+
+  document.getElementById("ticketItems").innerHTML = (Array.isArray(rec.items) ? rec.items : [])
+    .map(
+      (item) => `
+      <div class="ticket-linea">
+        <span>${item.cantidad}x ${item.nombre}</span>
+        <span>${formatoMoneda(Number(item.precio || 0) * Number(item.cantidad || 0))}</span>
+      </div>
+    `
+    )
+    .join("");
+
+  document.getElementById("tSubtotal").textContent = formatoMoneda(subtotal);
+  const filaTicketImpuesto = document.getElementById("tFilaImpuesto");
+  if (impuesto > 0) {
+    filaTicketImpuesto.style.display = "flex";
+    filaTicketImpuesto.innerHTML = `Impuesto: <span id="tImpuesto">${formatoMoneda(impuesto)}</span>`;
+  } else {
+    filaTicketImpuesto.style.display = "none";
+  }
+
+  document.getElementById("tTotal").textContent = formatoMoneda(total);
+  document.getElementById("tMetodoPago").textContent = esEfectivo ? "Efectivo" : "Tarjeta";
+
+  const filaEfectivo = document.getElementById("tFilaEfectivo");
+  const filaCambio = document.getElementById("tFilaCambio");
+  if (esEfectivo) {
+    filaEfectivo.style.display = "flex";
+    filaCambio.style.display = "flex";
+    document.getElementById("tRecibido").textContent = formatoMoneda(recibido);
+    document.getElementById("tCambio").textContent = formatoMoneda(cambio);
+  } else {
+    filaEfectivo.style.display = "none";
+    filaCambio.style.display = "none";
+  }
+
+  document.getElementById("ticketPie").innerHTML =
+    `¡Gracias por su preferencia!<br />${config.nombreNegocio}`;
+
+  imprimirTicketExclusivo("facturaTicket", 1, true);
 }
 
 async function inicializarYRenderizarCierre() {
@@ -1552,6 +1632,7 @@ async function renderizarCierre({ imprimirFactura = false, ejecutarCierreCiclo =
         <td>${formatoMoneda(f.impuesto)}</td>
         <td><strong>${formatoMoneda(f.total)}</strong></td>
         <td class="celda-acciones">
+          <button type="button" class="btn secundario btn-sm" onclick="imprimirCopiaRecibo(${f.id})">Copia</button>
           <button type="button" class="btn editar" onclick="abrirModalEditarRecibo(${f.id})">Editar</button>
           ${
             anulada
@@ -1796,7 +1877,7 @@ async function prepararEImprimirFactura() {
   document.getElementById("ticketPie").innerHTML =
     `¡Gracias por su preferencia!<br />${config.nombreNegocio}`;
 
-  imprimirTicketExclusivo("facturaTicket");
+  imprimirTicketExclusivo("facturaTicket", config.copiasTicket, false);
 
   await dbRegistrarFactura({
     fecha: ahora.toISOString(),
@@ -1855,6 +1936,7 @@ window.borrarRecibo = borrarRecibo;
 window.imprimirCierreCategoria = imprimirCierreCategoria;
 window.imprimirCierreGrupo = imprimirCierreGrupo;
 window.imprimirCierreGeneral = imprimirCierreGeneral;
+window.imprimirCopiaRecibo = imprimirCopiaRecibo;
 
 async function iniciarAplicacion() {
   await abrirBaseDatos();

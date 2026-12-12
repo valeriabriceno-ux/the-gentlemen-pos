@@ -1113,6 +1113,15 @@ body {
     text-align: center;
   }
 
+  .ticket-copia {
+    text-align: center;
+    font-weight: bold;
+    font-size: 12px;
+    border: 1px dashed #000;
+    padding: 2px 4px;
+    margin: 4px 0;
+  }
+
   .ticket-logo {
     width: 44mm;
     max-width: 80%;
